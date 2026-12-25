@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+.vercel
+.DS_Store
+*.log
+
+# Hemmeligheter skal aldri i Git
+.env*
+!.env.example
