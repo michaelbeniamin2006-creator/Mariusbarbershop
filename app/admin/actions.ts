@@ -2,8 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { isAdmin, login, logout } from "@/lib/auth";
-import { addStamp, getCard, resetCard, searchCards } from "@/lib/cards";
-import type { Card } from "@/lib/shared";
+import { addStamp, getCard, getCardByPhone, resetCard, searchCards } from "@/lib/cards";
+import { adminPath, normalizePhone, type Card } from "@/lib/shared";
 
 type Result<T> = { data: T; error?: undefined } | { data?: undefined; error: string };
 
@@ -20,7 +20,8 @@ async function guarded<T>(run: () => Promise<Result<T>>): Promise<Result<T>> {
 export async function loginAction(_: { error?: string }, form: FormData) {
   const error = await login(String(form.get("pin") ?? ""));
   if (error) return { error };
-  redirect("/admin");
+  const phone = normalizePhone(String(form.get("phone") ?? ""));
+  redirect(phone ? adminPath(phone) : "/admin");
 }
 
 export async function logoutAction() {
@@ -32,6 +33,14 @@ export async function findCard(id: string) {
   return guarded<Card>(async () => {
     const card = await getCard(id);
     return card ? { data: card } : { error: "Fant ikke dette kortet." };
+  });
+}
+
+export async function findCardByPhone(input: string) {
+  return guarded<Card>(async () => {
+    const phone = normalizePhone(input);
+    const card = phone && (await getCardByPhone(phone));
+    return card ? { data: card } : { error: "Fant ingen kunde med dette telefonnummeret." };
   });
 }
 

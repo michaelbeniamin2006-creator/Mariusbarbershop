@@ -6,7 +6,7 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { Stamps } from "@/components/stamps";
 import { getCard } from "@/lib/cards";
 import { qrSvg, siteOrigin } from "@/lib/qr";
-import { MAX_STAMPS } from "@/lib/shared";
+import { adminPath, PAID_CUTS } from "@/lib/shared";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -24,8 +24,9 @@ export default async function CardPage({ params }: Props) {
   const card = await getCard(id);
   if (!card) notFound();
 
-  const qr = await qrSvg(`${await siteOrigin()}/kort/${card.id}`);
-  const left = MAX_STAMPS - card.stamps;
+  const qr = await qrSvg(`${await siteOrigin()}${adminPath(card.phone)}`);
+  const count = Math.min(card.stamps, PAID_CUTS);
+  const left = PAID_CUTS - count;
   const full = left === 0;
 
   return (
@@ -33,24 +34,24 @@ export default async function CardPage({ params }: Props) {
       <Brand small />
 
       <section className="overflow-hidden rounded-2xl bg-panel">
-        {full && <div aria-hidden className="pole h-3" />}
+        {full && <div aria-hidden className="h-2 bg-gold" />}
         <div className="p-5">
           <div className="mb-5 flex items-end justify-between gap-4">
             <div className="min-w-0">
               {/* Bare fornavn: hvem som helst kan taste inn et telefonnummer. */}
               <h1 className="truncate text-xl font-semibold">{card.name.split(" ")[0]}</h1>
               <p className="text-steel" aria-live="polite">
-                {full ? "Kortet er fullt" : `${left} klipp igjen til gratis klipp`}
+                {full ? "Du har et gratis klipp" : `${left} klipp igjen til gratis klipp`}
               </p>
             </div>
             <p className="font-sign text-5xl leading-none tabular-nums" aria-hidden>
-              {card.stamps}/{MAX_STAMPS}
+              {count}/{PAID_CUTS}
             </p>
           </div>
-          <Stamps count={card.stamps} />
+          <Stamps count={count} />
           {full && (
             <div className="mt-5">
-              <p className="font-sign text-4xl leading-none">Neste klipp er gratis!</p>
+              <p className="font-sign text-4xl leading-none text-gold">Gratis klipp klart til bruk!</p>
               <p className="mt-2 text-steel">Vis kortet til frisøren når du kommer.</p>
             </div>
           )}

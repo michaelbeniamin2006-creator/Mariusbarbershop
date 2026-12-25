@@ -8,7 +8,7 @@ const body = Figtree({ subsets: ["latin"], variable: "--font-body" });
 
 export const metadata: Metadata = {
   title: "Marius barbershop – stempelkort",
-  description: "Digitalt stempelkort hos Marius barbershop. Åtte klipp, så er det neste gratis.",
+  description: "Digitalt stempelkort hos Marius barbershop. Fem klipp, så er det sjette gratis.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Marius", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },

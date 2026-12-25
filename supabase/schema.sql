@@ -5,10 +5,15 @@ create table if not exists public.cards (
   id            uuid primary key default gen_random_uuid(),
   name          text not null check (char_length(name) between 1 and 80),
   phone         text not null unique check (phone ~ '^\+[0-9]{8,15}$'),
-  stamps        smallint not null default 0 check (stamps between 0 and 8),
+  stamps        smallint not null default 0,
   last_stamp_at timestamptz,
   created_at    timestamptz not null default now()
 );
+
+-- Fem betalte klipp, det sjette er gratis.
+alter table public.cards drop constraint if exists cards_stamps_check;
+update public.cards set stamps = 5 where stamps > 5;
+alter table public.cards add constraint cards_stamps_check check (stamps between 0 and 5);
 
 alter table public.cards enable row level security;
 

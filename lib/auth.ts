@@ -3,7 +3,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
 
 const COOKIE = "mb_admin";
-const SESSION_SECONDS = 60 * 60 * 12;
+const SESSION_SECONDS = 60 * 60 * 24 * 180; // et halvt år, så frisøren slipper å taste PIN hver gang
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60 * 1000;
 
@@ -51,7 +51,8 @@ export async function login(pin: string): Promise<string | null> {
   const expires = String(now + SESSION_SECONDS * 1000);
   (await cookies()).set(COOKIE, `${expires}.${sign(expires)}`, {
     httpOnly: true,
-    sameSite: "strict",
+    // "lax" så innloggingen også gjelder når kundens QR-lenke åpnes fra en annen app.
+    sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     maxAge: SESSION_SECONDS,
     path: "/",

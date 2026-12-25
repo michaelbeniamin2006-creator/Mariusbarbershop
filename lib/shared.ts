@@ -1,4 +1,5 @@
-export const MAX_STAMPS = 8;
+/** Betalte klipp før gratisklippet. Rute 6 på kortet er selve gratisklippet. */
+export const PAID_CUTS = 5;
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -16,6 +17,11 @@ export function normalizePhone(input: string): string | null {
   if (/^[2-9]\d{7}$/.test(p)) return `+47${p}`;
   if (p.startsWith("+47")) return /^\+47[2-9]\d{7}$/.test(p) ? p : null;
   return /^\+[1-9]\d{7,14}$/.test(p) ? p : null;
+}
+
+/** Lenken i kundens QR-kode. Åpner kunden rett i admin-panelet. */
+export function adminPath(phone: string) {
+  return `/admin?phone=${encodeURIComponent(phone.replace(/^\+47/, ""))}`;
 }
 
 export function formatPhone(phone: string) {

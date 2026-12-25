@@ -2,20 +2,22 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { findCard, reset, search, stamp } from "@/app/admin/actions";
-import { formatPhone, MAX_STAMPS, type Card } from "@/lib/shared";
+import { findCard, findCardByPhone, reset, search, stamp } from "@/app/admin/actions";
+import { formatPhone, PAID_CUTS, type Card } from "@/lib/shared";
 import { Stamps } from "./stamps";
 
 const Scanner = dynamic(() => import("./scanner").then((m) => m.Scanner), { ssr: false });
 
 const OFFLINE = "Fikk ikke kontakt med serveren. Sjekk nettet og prøv igjen.";
 
-export function AdminPanel({ salonQr, salonUrl }: { salonQr: string; salonUrl: string }) {
-  const [card, setCard] = useState<Card | null>(null);
+type Props = { salonQr: string; salonUrl: string; initialCard: Card | null; initialError: string };
+
+export function AdminPanel({ salonQr, salonUrl, initialCard, initialError }: Props) {
+  const [card, setCard] = useState(initialCard);
   const [scanning, setScanning] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Card[] | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   const [notice, setNotice] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [busy, startTransition] = useTransition();
@@ -41,6 +43,8 @@ export function AdminPanel({ salonQr, salonUrl }: { salonQr: string; salonUrl: s
     setConfirming(false);
     setQuery("");
     setResults(null);
+    // Fjern ?phone= så en oppfriskning ikke åpner forrige kunde igjen.
+    window.history.replaceState(null, "", "/admin");
   }
 
   function run(action: () => ReturnType<typeof stamp>, done: (c: Card) => string) {
@@ -69,8 +73,8 @@ export function AdminPanel({ salonQr, salonUrl }: { salonQr: string; salonUrl: s
   );
 
   if (card) {
-    const full = card.stamps >= MAX_STAMPS;
-    const doReset = () => run(() => reset(card.id, card.stamps), () => "Kortet er nullstilt.");
+    const full = card.stamps >= PAID_CUTS;
+    const doReset = () => run(() => reset(card.id, card.stamps), () => (full ? "Gratis klipp er løst inn. Kortet starter på 0." : "Kortet er nullstilt."));
     return (
       <section className="space-y-5">
         <div className="space-y-5 rounded-2xl bg-panel p-5">
@@ -80,7 +84,7 @@ export function AdminPanel({ salonQr, salonUrl }: { salonQr: string; salonUrl: s
               <p className="text-steel">{formatPhone(card.phone)}</p>
             </div>
             <p className="font-sign text-5xl leading-none tabular-nums" aria-hidden>
-              {card.stamps}/{MAX_STAMPS}
+              {Math.min(card.stamps, PAID_CUTS)}/{PAID_CUTS}
             </p>
           </div>
           <Stamps count={card.stamps} />
@@ -93,27 +97,35 @@ export function AdminPanel({ salonQr, salonUrl }: { salonQr: string; salonUrl: s
 
         {messages}
 
-        {/* Rett etter stempel nr. 8 gjelder gratisklippet neste besøk, så ikke tilby nullstilling da. */}
-        {full && notice ? null : full ? (
-          <>
-            <p className="font-sign text-3xl leading-none">Dette klippet er gratis</p>
-            <button className="btn btn-main text-lg" disabled={busy} onClick={doReset}>
-              Gratis klipp brukt – nullstill kortet
-            </button>
-          </>
-        ) : (
-          <button
-            className="btn btn-main text-lg"
-            disabled={busy}
-            onClick={() =>
-              run(
-                () => stamp(card.id, card.stamps),
-                (c) => (c.stamps === MAX_STAMPS ? "Kortet er fullt. Neste klipp er gratis!" : "Stempel lagt til."),
-              )
-            }
-          >
-            Gi 1 stempel
-          </button>
+        <button
+          className="btn btn-main text-lg"
+          disabled={busy || full}
+          onClick={() =>
+            run(
+              () => stamp(card.id, card.stamps),
+              (c) => (c.stamps >= PAID_CUTS ? "Fem klipp er nådd. Neste besøk er gratis!" : "Klippet er lagt til."),
+            )
+          }
+        >
+          +1 klipp
+        </button>
+        <button
+          className="btn btn-gold text-lg"
+          disabled={busy || !full || confirming}
+          // Rett etter klipp nr. 5 gjelder gratisklippet neste besøk, så spør først da.
+          onClick={() => (notice ? setConfirming(true) : doReset())}
+        >
+          Løs inn gratis klipp
+        </button>
+        {!full && <p className="text-center text-steel">Gratis klipp kan løses inn etter {PAID_CUTS} klipp.</p>}
+        {full && confirming && (
+          <Confirm
+            text="Kunden fikk nettopp klipp nr. 5. Vil du løse inn gratisklippet allerede nå?"
+            action="Løs inn"
+            busy={busy}
+            onCancel={() => setConfirming(false)}
+            onConfirm={doReset}
+          />
         )}
 
         <button className="btn btn-quiet" disabled={busy} onClick={() => open(null)}>
@@ -123,17 +135,13 @@ export function AdminPanel({ salonQr, salonUrl }: { salonQr: string; salonUrl: s
         {!full &&
           card.stamps > 0 &&
           (confirming ? (
-            <div className="space-y-3 rounded-2xl border border-line p-4">
-              <p>Kortet er ikke fullt. Kunden mister {card.stamps} av {MAX_STAMPS} stempler.</p>
-              <div className="flex gap-3">
-                <button className="btn btn-quiet" onClick={() => setConfirming(false)}>
-                  Avbryt
-                </button>
-                <button className="btn btn-main" disabled={busy} onClick={doReset}>
-                  Nullstill
-                </button>
-              </div>
-            </div>
+            <Confirm
+              text={`Kunden har ikke gratis klipp ennå og mister ${card.stamps} av ${PAID_CUTS} klipp.`}
+              action="Nullstill"
+              busy={busy}
+              onCancel={() => setConfirming(false)}
+              onConfirm={doReset}
+            />
           ) : (
             <button
               className="mx-auto block min-h-11 px-3 text-steel underline underline-offset-4"
@@ -150,10 +158,10 @@ export function AdminPanel({ salonQr, salonUrl }: { salonQr: string; salonUrl: s
     return (
       <Scanner
         onClose={() => setScanning(false)}
-        onScan={(id) => {
+        onScan={(scan) => {
           setScanning(false);
           startTransition(async () => {
-            const r = await findCard(id).catch(() => ({ data: undefined, error: OFFLINE }));
+            const r = await ("phone" in scan ? findCardByPhone(scan.phone) : findCard(scan.id)).catch(() => ({ data: undefined, error: OFFLINE }));
             if (r.data) open(r.data);
             else setError(r.error ?? OFFLINE);
           });
@@ -201,7 +209,7 @@ export function AdminPanel({ salonQr, salonUrl }: { salonQr: string; salonUrl: s
                     <span className="text-steel">{formatPhone(c.phone)}</span>
                   </span>
                   <span className="font-sign text-2xl tabular-nums">
-                    {c.stamps}/{MAX_STAMPS}
+                    {c.stamps >= PAID_CUTS ? <span className="text-gold">Gratis</span> : `${c.stamps}/${PAID_CUTS}`}
                   </span>
                 </button>
               </li>
@@ -215,12 +223,34 @@ export function AdminPanel({ salonQr, salonUrl }: { salonQr: string; salonUrl: s
         <div className="mt-3 space-y-4 rounded-2xl bg-white p-8 text-center text-ink">
           <p className="font-sign text-4xl leading-none">Få stempelkort på mobilen</p>
           <div role="img" aria-label={`QR-kode til ${salonUrl}`} className="qr mx-auto max-w-72" dangerouslySetInnerHTML={{ __html: salonQr }} />
-          <p>Åtte klipp, så er det neste gratis.</p>
+          <p>Fem klipp, så er det sjette gratis.</p>
         </div>
         <button className="no-print btn btn-quiet mt-4" onClick={() => print()}>
           Skriv ut
         </button>
       </details>
+    </div>
+  );
+}
+
+function Confirm(props: {
+  text: string;
+  action: string;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="space-y-3 rounded-2xl border border-line p-4">
+      <p>{props.text}</p>
+      <div className="flex gap-3">
+        <button className="btn btn-quiet" onClick={props.onCancel}>
+          Avbryt
+        </button>
+        <button className="btn btn-main" disabled={props.busy} onClick={props.onConfirm}>
+          {props.action}
+        </button>
+      </div>
     </div>
   );
 }

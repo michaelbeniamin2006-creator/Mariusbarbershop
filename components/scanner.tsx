@@ -3,9 +3,20 @@
 import jsQR from "jsqr";
 import { useEffect, useRef, useState } from "react";
 
+export type Scan = { phone: string } | { id: string };
+
+function parse(text: string): Scan | null {
+  const phone = text.match(PHONE_URL)?.[1];
+  if (phone) return { phone: phone.replace(/%2B/i, "+") };
+  const id = text.match(CARD_URL)?.[1];
+  return id ? { id } : null;
+}
+
+// Nye QR-koder peker til /admin?phone=…, eldre til /kort/<id>.
+const PHONE_URL = /\/admin\?phone=([^&#]+)/;
 const CARD_URL = /\/kort\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/i;
 
-export function Scanner({ onScan, onClose }: { onScan: (id: string) => void; onClose: () => void }) {
+export function Scanner({ onScan, onClose }: { onScan: (scan: Scan) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const callback = useRef(onScan);
   const [message, setMessage] = useState("Hold kundens QR-kode foran kameraet");
@@ -32,10 +43,10 @@ export function Scanner({ onScan, onClose }: { onScan: (id: string) => void; onC
         ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
         const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const code = jsQR(image.data, image.width, image.height, { inversionAttempts: "dontInvert" });
-        const id = code?.data.match(CARD_URL)?.[1];
-        if (id) {
+        const found = code && parse(code.data);
+        if (found) {
           navigator.vibrate?.(60);
-          callback.current(id);
+          callback.current(found);
           return;
         }
         if (code?.data) setMessage("Dette er ikke et stempelkort. Prøv kundens QR-kode.");

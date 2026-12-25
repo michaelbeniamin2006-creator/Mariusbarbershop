@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
-import { MAX_STAMPS, UUID, type Card } from "./shared";
+import { PAID_CUTS, UUID, type Card } from "./shared";
 
 const COLUMNS = "id,name,phone,stamps,last_stamp_at";
 
@@ -23,7 +23,7 @@ export async function getCard(id: string): Promise<Card | null> {
   return data;
 }
 
-async function getCardByPhone(phone: string): Promise<Card | null> {
+export async function getCardByPhone(phone: string): Promise<Card | null> {
   const { data, error } = await db().from("cards").select(COLUMNS).eq("phone", phone).maybeSingle();
   if (error) throw error;
   return data;
@@ -73,7 +73,7 @@ async function setStamps(id: string, from: number, values: Partial<Card>): Promi
 }
 
 export async function addStamp(id: string, from: number) {
-  if (!Number.isInteger(from) || from < 0 || from >= MAX_STAMPS) return null;
+  if (!Number.isInteger(from) || from < 0 || from >= PAID_CUTS) return null;
   return setStamps(id, from, { stamps: from + 1, last_stamp_at: new Date().toISOString() });
 }
 

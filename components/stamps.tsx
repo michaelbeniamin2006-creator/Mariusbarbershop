@@ -1,22 +1,23 @@
-import { MAX_STAMPS } from "@/lib/shared";
+import { PAID_CUTS } from "@/lib/shared";
 
-const TILT = [-8, 5, -3, 9, 4, -7, 7, -4];
+const TILT = [-8, 5, -3, 9, -6];
 
 export function Stamps({ count }: { count: number }) {
+  const ready = count >= PAID_CUTS;
   return (
     <div
       role="img"
-      aria-label={`${count} av ${MAX_STAMPS} stempler`}
-      className="grid grid-cols-4 gap-2.5"
+      aria-label={`${Math.min(count, PAID_CUTS)} av ${PAID_CUTS} klipp${ready ? ", gratis klipp klart" : ""}`}
+      className="grid grid-cols-3 gap-3"
     >
       {TILT.map((tilt, i) => (
         <div
           key={i}
-          className="grid aspect-square place-items-center rounded-xl border border-line bg-ink font-sign text-2xl text-steel"
+          className="grid aspect-square place-items-center rounded-xl border border-line bg-ink font-sign text-3xl text-steel"
         >
           {i < count ? (
             <div
-              className="stamp-new grid size-[82%] place-items-center rounded-full bg-pole text-white"
+              className="stamp-new grid size-[80%] place-items-center rounded-full bg-pole text-white"
               style={{ rotate: `${tilt}deg` }}
             >
               <Scissors />
@@ -26,7 +27,27 @@ export function Stamps({ count }: { count: number }) {
           )}
         </div>
       ))}
+      <div
+        className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-gold text-center ${
+          ready ? "gold-ready bg-gold text-ink" : "bg-ink text-gold"
+        }`}
+      >
+        <Crown />
+        <span className="font-sign text-base leading-none min-[360px]:text-lg">
+          Gratis
+          <br />
+          klipp
+        </span>
+      </div>
     </div>
+  );
+}
+
+function Crown() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-2/5" fill="currentColor">
+      <path d="M3 7.5 7.6 11 12 4l4.4 7L21 7.5 19.2 17H4.8zM4.8 18.5h14.4V21H4.8z" />
+    </svg>
   );
 }
 
